@@ -45,6 +45,24 @@ on the same scale.
 facefrag --model recognizer.onnx --best-per-person photos/
 ```
 
+**Combine stability with face quality.** The most stable photograph can be a side view, which is rejected more often when
+the right person shows up. With a face quality score as well, facefrag keeps a photograph that does well on both:
+
+```
+facefrag --model recognizer.onnx --align --best-per-person --quality quality.onnx photos/
+```
+
+Each person's photographs are ranked by 0.4 times their stability rank plus 0.6 times their quality rank
+(`--quality-weight` changes the 0.6). `--quality` takes a quality model in ONNX format (RGB input from −1 to 1, one number
+per face, higher is better) or, for any other quality score, a CSV table with the columns `image` and `quality`. It needs
+three or more photographs per person: with two, quality alone decides.
+
+A small quality model that fits is
+[eDifFIQA(T)](https://github.com/opencv/opencv_zoo/tree/main/models/face_image_quality_assessment_ediffiqa) from the OpenCV
+collection (`ediffiqa_tiny_jun2024.onnx`, 7 MB, CC BY 4.0). It is a smaller version of the model used in the paper and
+makes different choices: on 80 LFW photographs of 10 people, the two rank a person's photographs with a mean correlation of
+0.58 and agree on the best one for 6 people. The paper's results hold for the large model. Neither is part of facefrag.
+
 **See the result.** This writes a web page with the photographs in order, each person's most stable one marked:
 
 ```
@@ -109,6 +127,8 @@ Know the limits:
 - Recognizers trained to resist attacks need a scorer of the same kind.
 - Choosing a photograph helps little against an attacker who already looks like the person.
 - The most stable photograph is wrongly rejected somewhat more often than one chosen by a quality score.
+- The blend with a quality score, tested in the paper with the large eDifFIQA model, avoids most of these rejections and
+  keeps most of the gain. This result is exploratory.
 - It complements a defense of the recognizer and does not replace one.
 
 ## Tests

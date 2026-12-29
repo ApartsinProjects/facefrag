@@ -1,4 +1,5 @@
 """Image loading and ONNX recognizers."""
+import csv
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,35 @@ def load_images(paths, size=112):
     if not arrays:
         raise ValueError("no images found")
     return torch.from_numpy(np.stack(arrays)).permute(0, 3, 1, 2).contiguous(), resized
+
+
+def read_quality(path, paths):
+    """Quality scores from a CSV table with the columns image and quality, in the order of paths."""
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        rows = csv.DictReader(f)
+        if not {"image", "quality"} <= set(rows.fieldnames or ()):
+            raise ValueError(f"{path} needs the columns image and quality")
+        try:
+            table = {Path(r["image"]).resolve(): float(r["quality"]) for r in rows}
+        except (TypeError, ValueError):
+            raise ValueError(f"{path} holds a quality score that is not a number") from None
+    missing = [p for p in paths if p.resolve() not in table]
+    if missing:
+        raise ValueError(f"{path} has no quality score for {len(missing)} image(s): " + ", ".join(map(str, missing[:5])))
+    return np.array([table[p.resolve()] for p in paths])
+
+
+def quality_scores(path, images, paths, gpu=False):
+    """One quality score per image, higher is better: from a CSV table, or from an ONNX model (RGB input, -1 to 1)."""
+    if str(path).lower().endswith(".csv"):
+        return read_quality(path, paths)
+    model = OnnxRecognizer(path, gpu=gpu)
+    if model.size != images.shape[-1]:
+        raise ValueError(f"the quality model expects {model.size} x {model.size} images, the recognizer {images.shape[-1]} x {images.shape[-1]}")
+    out = [model(images[i:i + 64]).numpy() for i in range(0, len(images), 64)]
+    if any(v.size != len(v) for v in out):
+        raise ValueError("the quality model must give one number per image")
+    return np.concatenate([v.reshape(-1) for v in out])
 
 
 class OnnxRecognizer:

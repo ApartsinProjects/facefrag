@@ -9,9 +9,9 @@ import torch
 
 from . import __version__
 from .align import align_images
-from .io import PIXELS, OnnxRecognizer, find_images, load_images
+from .io import PIXELS, OnnxRecognizer, find_images, load_images, quality_scores
 from .report import write_report
-from .scoring import agreement, best_per_person, equal_error_rate, score
+from .scoring import agreement, best_per_person, blend, equal_error_rate, score
 
 
 def parser():
@@ -26,6 +26,10 @@ def parser():
     ap.add_argument("--save-crops", metavar="FOLDER", help="with --align: also save the aligned crops")
     ap.add_argument("--report", metavar="HTML", help="also write a web page that shows the photographs in order")
     ap.add_argument("--best-per-person", action="store_true", help="mark each person's most stable photograph (one folder per person)")
+    ap.add_argument("--quality", metavar="FILE", help="with --best-per-person: choose by stability and face quality together; "
+                    "a quality model in ONNX format, or a CSV table with the columns image and quality")
+    ap.add_argument("--quality-weight", type=float, default=0.6, metavar="W",
+                    help="weight of the quality rank, 0 to 1 (default: %(default)s, as in the paper)")
     ap.add_argument("--compare", metavar="ONNX", help="second recognizer: print how well the two rankings agree")
     ap.add_argument("--compare-channels", choices=("rgb", "bgr"), default="rgb", help="input order of the second recognizer")
     ap.add_argument("--compare-pixels", choices=tuple(PIXELS), default="-1to1", metavar="RANGE", help="pixel range of the second recognizer")
@@ -72,6 +76,8 @@ def aligned(a, paths, size):
 def run(a):
     if a.save_crops and not a.align:
         raise ValueError("--save-crops needs --align")
+    if a.quality and not a.best_per_person:
+        raise ValueError("--quality needs --best-per-person")
     paths = find_images(a.images)
     model = OnnxRecognizer(a.model, channels=a.channels or "rgb", pixels=a.pixels, gpu=a.gpu)
     if a.align:
@@ -95,8 +101,17 @@ def run(a):
         check_reaction(q, "recognizer", "--pixels")
     columns = {"image": paths, "noise_stability" if len(a.sigma) == 1 else "combined_rank_score": [f"{v:.8f}" for v in q],
                "percentile": [f"{v:.1f}" for v in pct], "least_stable_fifth": low.astype(int)}
+    quality = choice = None
+    if a.quality:
+        quality = quality_scores(a.quality, images, paths, a.gpu)
+        choice = blend(q, quality, person, a.quality_weight)
+        columns["quality"] = [f"{v:.6f}" for v in quality]
+        columns["blend"] = [f"{v:.4f}" for v in choice]
+        few = int((np.unique(person, return_counts=True)[1] < 3).sum())
+        if few and a.quality_weight > 0.5:
+            note(f"{few} people have fewer than three photographs; for them quality alone decides")
     if a.best_per_person:
-        columns["best_of_person"] = best_per_person(q, person).astype(int)
+        columns["best_of_person"] = best_per_person(q if choice is None else choice, person).astype(int)
     if a.compare:
         other = OnnxRecognizer(a.compare, channels=a.compare_channels, pixels=a.compare_pixels, gpu=a.gpu)
         if other.size != model.size:
@@ -112,7 +127,8 @@ def run(a):
         w.writerow(columns)
         w.writerows(zip(*columns.values()))
     if a.report:
-        write_report(a.report, paths, images.permute(0, 2, 3, 1).numpy(), q, pct, low, person if a.best_per_person else None)
+        write_report(a.report, paths, images.permute(0, 2, 3, 1).numpy(), q, pct, low,
+                     person if a.best_per_person else None, quality, choice)
         print(f"wrote {a.report}; it contains the photographs, so share it with care")
     print(f"wrote {a.out}: {len(q)} images, {int(low.sum())} in the least stable fifth")
 

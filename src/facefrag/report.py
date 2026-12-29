@@ -26,30 +26,34 @@ def _picture(pixels):
     return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
-def _card(k, paths, pictures, q, pct, low, best):
-    marks = ('<b class="best">Most stable</b><br>' if best[k] else "") + ('<b class="weak">Weakest fifth</b><br>' if low[k] else "")
+def _card(k, paths, pictures, q, pct, low, best, quality, label):
+    extra = "" if quality is None else f"<br>quality {quality[k]:.3f}"
+    marks = ('<b class="best">' + label + '</b><br>' if best[k] else "") + ('<b class="weak">Weakest fifth</b><br>' if low[k] else "")
     return (f'<li{" class=best" if best[k] else ""}><img alt="" src="{_picture(pictures[k])}">{marks}{html.escape(Path(paths[k]).name)}'
-            f'<div class="bar"><i style="width:{pct[k]:.0f}%"></i></div><span>percentile {pct[k]:.0f}<br>score {q[k]:.6f}</span></li>')
+            f'<div class="bar"><i style="width:{pct[k]:.0f}%"></i></div><span>percentile {pct[k]:.0f}<br>score {q[k]:.6f}{extra}</span></li>')
 
 
-def write_report(path, paths, pictures, q, pct, low, person=None):
-    """Write the page. pictures: N x H x W x 3 bytes. person: one label per picture, to rank each person's photographs apart."""
+def write_report(path, paths, pictures, q, pct, low, person=None, quality=None, choice=None):
+    """Write the page. pictures: N x H x W x 3 bytes. person: one label per picture, to rank each person's photographs apart.
+    quality, choice: with person, the quality scores and the blend that then decides the order and the best photograph."""
     q, best = np.asarray(q), np.zeros(len(q), dtype=bool)
-    order = np.argsort(-q, kind="stable")
+    key, label, rule = (q, "Most stable", "the most stable first") if choice is None else (
+        np.asarray(choice), "Best choice", "the best choice first, by stability and face quality together")
+    order = np.argsort(-key, kind="stable")
     if person is None:
         groups = [("All photographs", order)]
     else:
         from .scoring import best_per_person
-        best, person = best_per_person(q, person), np.asarray(person)
+        best, person = best_per_person(key, person), np.asarray(person)
         groups = [(Path(p).name, order[person[order] == p]) for p in dict.fromkeys(person.tolist())]
     sections = "".join(f"<h2>{html.escape(name)} <span>({len(members)})</span></h2><ol>"
-                       + "".join(_card(k, paths, pictures, q, pct, low, best) for k in members) + "</ol>" for name, members in groups)
+                       + "".join(_card(k, paths, pictures, q, pct, low, best, quality, label) for k in members) + "</ol>" for name, members in groups)
     page = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>facefrag report</title><style>{STYLE}</style></head><body>
 <h1>facefrag report</h1>
-<p>{len(q)} photographs, the most stable first. A more stable photograph is harder to attack with small, invisible pixel changes.
-The bar shows the position among all photographs in this report. Scores rank photographs; no score means "safe".</p>
+<p>{len(q)} photographs, {rule}. A more stable photograph is harder to attack with small, invisible pixel changes.
+The bar shows the stability position among all photographs in this report. Scores rank photographs; no score means "safe".</p>
 <p>This page contains the photographs. Share it only with people who may see them.</p>
 {sections}</body></html>
 """

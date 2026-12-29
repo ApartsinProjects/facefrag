@@ -48,6 +48,29 @@ def _ranks(v):
     return (np.cumsum(counts) - (counts - 1) / 2)[inverse]
 
 
+def blend(q, quality, person, weight=0.6):
+    """Rank each person's images by stability and quality together, 0 (worst) to 1 (best).
+
+    Each score is replaced by its rank among the images of the same person, scaled to 0 to 1, so the two need not share
+    a scale: (1 - weight) * stability rank + weight * quality rank. The default weight is the one used in the paper.
+    A tie goes to the more stable image. A person with two images gets the image of higher quality if weight > 0.5.
+    """
+    q, quality, person = np.asarray(q, dtype=float), np.asarray(quality, dtype=float), np.asarray(person)
+    if not len(q) == len(quality) == len(person):
+        raise ValueError("stability, quality and person need one value per image")
+    if not 0 <= weight <= 1:
+        raise ValueError("the quality weight must be between 0 and 1")
+    if not np.isfinite(quality).all():
+        raise ValueError("every image needs a quality score")
+    out = np.ones(len(q))
+    for p in np.unique(person):
+        members = np.flatnonzero(person == p)
+        if len(members) > 1:
+            stable, good = ((_ranks(v[members]) - 1) / (len(members) - 1) for v in (q, quality))
+            out[members] = (1 - weight) * stable + weight * good + 1e-9 * q[members]
+    return out
+
+
 def agreement(q1, q2):
     """Spearman correlation between two recognizers' scores of the same images."""
     if len(q1) != len(q2) or len(q1) < 3:
