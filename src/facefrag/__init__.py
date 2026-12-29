@@ -2,5 +2,5 @@
 from .core import noise_stability
 from .scoring import agreement, best_per_person, equal_error_rate, percentile, score
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = ["noise_stability", "score", "percentile", "best_per_person", "agreement", "equal_error_rate", "__version__"]

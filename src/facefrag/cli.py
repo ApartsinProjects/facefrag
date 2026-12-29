@@ -2,22 +2,29 @@
 import argparse
 import csv
 import sys
+from pathlib import Path
 
 import numpy as np
+import torch
 
 from . import __version__
+from .align import align_images
 from .io import PIXELS, OnnxRecognizer, find_images, load_images
+from .report import write_report
 from .scoring import agreement, best_per_person, equal_error_rate, score
 
 
 def parser():
-    ap = argparse.ArgumentParser(prog="facefrag", description="Rank aligned face photographs by how easy they are to attack.")
-    ap.add_argument("images", nargs="+", help="image files or folders of aligned face crops")
+    ap = argparse.ArgumentParser(prog="facefrag", description="Rank face photographs by how easy they are to attack.")
+    ap.add_argument("images", nargs="+", help="image files or folders: aligned face crops, or any photographs with --align")
     ap.add_argument("--model", required=True, help="face recognizer in ONNX format")
     ap.add_argument("--out", default="facefrag_scores.csv", help="result table (default: %(default)s)")
     ap.add_argument("--channels", choices=("rgb", "bgr"), help="input order of the recognizer (default: rgb)")
     ap.add_argument("--pixels", choices=tuple(PIXELS), default="-1to1", metavar="RANGE",
                     help="pixel range the recognizer expects: -1to1 (default), 0to1 or 0to255; write --pixels=0to255")
+    ap.add_argument("--align", action="store_true", help="find the largest face in each photograph and align it first")
+    ap.add_argument("--save-crops", metavar="FOLDER", help="with --align: also save the aligned crops")
+    ap.add_argument("--report", metavar="HTML", help="also write a web page that shows the photographs in order")
     ap.add_argument("--best-per-person", action="store_true", help="mark each person's most stable photograph (one folder per person)")
     ap.add_argument("--compare", metavar="ONNX", help="second recognizer: print how well the two rankings agree")
     ap.add_argument("--compare-channels", choices=("rgb", "bgr"), default="rgb", help="input order of the second recognizer")
@@ -41,13 +48,40 @@ def check_reaction(q, which, option):
              f"it probably expects another pixel range, see {option}")
 
 
+def aligned(a, paths, size):
+    """Aligned crops for --align, with a note about photographs without a face or with several."""
+    if not paths:
+        raise ValueError("no images found")
+    crops, kept, empty, several = align_images(paths, size)
+    if empty:
+        note(f"no face found in {len(empty)} of {len(paths)} photographs, left out: " + ", ".join(map(str, empty[:5]))
+             + (" ..." if len(empty) > 5 else ""))
+    if several:
+        note(f"{len(several)} photographs show several faces; the largest one is scored")
+    if not kept:
+        raise ValueError("no face found in any photograph")
+    if a.save_crops:
+        from PIL import Image
+        for k, (c, p) in enumerate(zip(crops, kept)):
+            folder = Path(a.save_crops) / p.resolve().parent.name
+            folder.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(c).save(folder / f"{k:05d}_{p.stem}.png")
+    return torch.from_numpy(np.stack(crops)).permute(0, 3, 1, 2).contiguous(), kept
+
+
 def run(a):
+    if a.save_crops and not a.align:
+        raise ValueError("--save-crops needs --align")
     paths = find_images(a.images)
     model = OnnxRecognizer(a.model, channels=a.channels or "rgb", pixels=a.pixels, gpu=a.gpu)
-    images, resized = load_images(paths, model.size)
+    if a.align:
+        images, paths = aligned(a, paths, model.size)
+        resized = []
+    else:
+        images, resized = load_images(paths, model.size)
     if resized:
         note(f"{len(resized)} of {len(paths)} images are not {model.size} x {model.size} and were resized; "
-             "the scores are meaningful only for aligned face crops")
+             "the scores are meaningful only for aligned face crops (see --align)")
     person = [str(p.resolve().parent) for p in paths]
     if a.check_channels:
         for c in ("rgb", "bgr"):
@@ -77,6 +111,9 @@ def run(a):
         w = csv.writer(f)
         w.writerow(columns)
         w.writerows(zip(*columns.values()))
+    if a.report:
+        write_report(a.report, paths, images.permute(0, 2, 3, 1).numpy(), q, pct, low, person if a.best_per_person else None)
+        print(f"wrote {a.report}; it contains the photographs, so share it with care")
     print(f"wrote {a.out}: {len(q)} images, {int(low.sum())} in the least stable fifth")
 
 

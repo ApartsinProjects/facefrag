@@ -15,7 +15,8 @@ keywords = ["face recognition", "adversarial robustness", "face image quality", 
 dependencies = ["numpy", "torch", "pillow", "onnxruntime"]
 
 [project.optional-dependencies]
-test = ["pytest", "onnx"]
+align = ["opencv-python-headless>=4.8"]
+test = ["pytest", "onnx", "opencv-python-headless>=4.8", "scikit-image"]
 
 [project.scripts]
 facefrag = "facefrag.cli:main"
@@ -29,6 +30,9 @@ version = { attr = "facefrag.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+facefrag = ["models/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -12,19 +12,21 @@ It needs no attack, no gradients, no training and no access to the recognizer yo
 ## Install
 
 ```
-pip install git+https://github.com/ApartsinProjects/facefrag
+pip install "facefrag[align] @ git+https://github.com/ApartsinProjects/facefrag"
 ```
 
-You also need a face recognizer in ONNX format (none is included; check the license of the one you choose) and
-**aligned face crops**, usually 112 x 112 pixels. facefrag does not detect or align faces.
+You also need a face recognizer in ONNX format (none is included; check the license of the one you choose).
+Without `[align]`, facefrag skips OpenCV and works on photographs that are already aligned, usually 112 x 112 pixels.
 
 ## Use
 
-Score a folder of photographs:
+Score a folder of ordinary photographs. `--align` finds the largest face in each one and straightens and crops it:
 
 ```
-facefrag --model recognizer.onnx photos/
+facefrag --model recognizer.onnx --align photos/
 ```
+
+Leave `--align` out if your photographs are aligned face crops already.
 
 This writes `facefrag_scores.csv`:
 
@@ -42,6 +44,15 @@ on the same scale.
 ```
 facefrag --model recognizer.onnx --best-per-person photos/
 ```
+
+**See the result.** This writes a web page with the photographs in order, each person's most stable one marked:
+
+```
+facefrag --model recognizer.onnx --align --best-per-person --report report.html photos/
+```
+
+The page holds the photographs themselves and loads nothing from the internet. Share it only with people who may see
+them.
 
 **Check that your recognizer gives a trustworthy ranking** by comparing it with a second one:
 
@@ -64,6 +75,10 @@ Then pass `--channels rgb` or `--channels bgr`.
 **Pixel range.** facefrag sends pixel values from −1 to 1, which most ArcFace-style recognizers expect. If yours
 expects another range, add `--pixels=0to1` or `--pixels=0to255`. facefrag warns you when the recognizer hardly reacts,
 the usual sign of a wrong range.
+
+**Alignment.** Photographs without a visible face are listed and left out. `--save-crops folder/` keeps the crops so that
+you can check them. Align all photographs that you compare in the same way: two aligners give slightly different crops,
+and so slightly different scores.
 
 Run `facefrag --help` for all options, including `--gpu`.
 
@@ -103,7 +118,8 @@ pip install ".[test]"
 pytest
 ```
 
-The tests use small made-up recognizers and pictures, so they need no downloads and no face photographs. One of them
+The tests use small made-up recognizers and pictures, so they need no downloads. The alignment tests use
+one public-domain NASA portrait that comes with scikit-image. One test
 pins the score to the published definition, including the order of the random draws.
 
 ## Cite
@@ -115,4 +131,5 @@ Data and experiment code: [doi:10.5281/zenodo.23448842](https://doi.org/10.5281/
 
 ## License
 
-MIT
+MIT. The face detector in `src/facefrag/models` is [YuNet](https://github.com/opencv/opencv_zoo) by Shiqi Yu, also under
+the MIT license, included unchanged.
