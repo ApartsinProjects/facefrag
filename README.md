@@ -125,7 +125,8 @@ Know the limits:
 
 - For impersonation, the prediction fades at large attack strengths (four gray levels and more).
 - Recognizers trained to resist attacks need a scorer of the same kind.
-- Choosing a photograph helps little against an attacker who already looks like the person.
+- Against an attacker who already looks like the person and has full access to the recognizer, choosing a photograph
+  helps only at very small attack strengths (below one gray level).
 - The most stable photograph is wrongly rejected somewhat more often than one chosen by a quality score.
 - The blend with a quality score, tested in the paper with the large eDifFIQA model, avoids most of these rejections and
   keeps most of the gain. This result is exploratory.
