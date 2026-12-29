@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: If you use facefrag, please cite the paper.
+title: facefrag
+type: software
+license: MIT
+authors:
+  - {family-names: Apartsin, given-names: Alexander, affiliation: Holon Institute of Technology}
+  - {family-names: Aperstein, given-names: Yehudit, affiliation: Afeka Tel Aviv Academic College of Engineering}
+preferred-citation:
+  type: article
+  title: "Faint Noise Outperforms Face Quality Scores: Predicting Adversarial Fragility Without Gradients or Recognizer Access"
+  authors:
+    - {family-names: Apartsin, given-names: Alexander}
+    - {family-names: Aperstein, given-names: Yehudit}
+  year: 2026
+  url: "https://arxiv.org/abs/2612.01708"

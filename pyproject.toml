@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "facefrag"
+dynamic = ["version"]
+description = "Find the face photographs that are easiest to attack, without attacking them"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Alexander Apartsin" }, { name = "Yehudit Aperstein" }]
+keywords = ["face recognition", "adversarial robustness", "face image quality", "biometrics"]
+dependencies = ["numpy", "torch", "pillow", "onnxruntime"]
+
+[project.optional-dependencies]
+test = ["pytest", "onnx"]
+
+[project.scripts]
+facefrag = "facefrag.cli:main"
+
+[project.urls]
+Paper = "https://arxiv.org/abs/2612.01708"
+Data = "https://doi.org/10.5281/zenodo.23448842"
+
+[tool.setuptools.dynamic]
+version = { attr = "facefrag.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 140
