@@ -8,7 +8,7 @@ authors:
   - {family-names: Aperstein, given-names: Yehudit, affiliation: Afeka Tel Aviv Academic College of Engineering}
 preferred-citation:
   type: article
-  title: "Faint Noise Outperforms Face Quality Scores: Predicting Adversarial Fragility Without Gradients or Recognizer Access"
+  title: "Forecasting Attacks Without Attacking: Faint Noise Ranks Face Photos by Adversarial Fragility"
   authors:
     - {family-names: Apartsin, given-names: Alexander}
     - {family-names: Aperstein, given-names: Yehudit}

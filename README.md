@@ -145,8 +145,8 @@ pins the score to the published definition, including the order of the random dr
 
 ## Cite
 
-A. Apartsin and Y. Aperstein. *Faint Noise Outperforms Face Quality Scores: Predicting Adversarial Fragility Without
-Gradients or Recognizer Access.* [arXiv:2612.01708](https://arxiv.org/abs/2612.01708), 2026.
+A. Apartsin and Y. Aperstein. *Forecasting Attacks Without Attacking: Faint Noise Ranks Face Photos by
+Adversarial Fragility.* [arXiv:2612.01708](https://arxiv.org/abs/2612.01708), 2026.
 
 Data and experiment code: [doi:10.5281/zenodo.23448842](https://doi.org/10.5281/zenodo.23448842).
 
